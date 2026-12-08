@@ -13,9 +13,11 @@ function startLogic() {
     const button = document.createElement('button');
     button.textContent = value;
     button.addEventListener('click', () => {
-      if (!isPlaying() || state.level !== 2) return;
-      if (value === state.answer) advance();
-      else mistake();
+      if (!isPlaying() || state.level !== 2 || state.phase !== 'logic') return;
+      if (value === state.answer) {
+        completeLevel();
+        if (state.levelComplete) advance();
+      } else mistake();
     });
     return button;
   }));

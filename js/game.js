@@ -7,6 +7,7 @@ const state = {
   pending: new Set(),
   deadline: 0,
   phase: 'idle',
+  levelComplete: false,
   expected: [],
   actual: [],
   answer: 0,
@@ -29,14 +30,14 @@ function later(callback, delay) {
 function stopTimers() {
   clearInterval(state.timer);
   state.timer = null;
-  // TODO: скасуй заплановані сигнали.
+  cancelPending();
 }
 
 function isPlaying() {
   if (state.status !== 'playing') return false;
   if (performance.now() >= state.deadline) {
-    $('clock').textContent = '0'; // TODO: завершуй гру.
-    return true;
+    finish('lost');
+    return false;
   }
   return true;
 }
@@ -53,9 +54,9 @@ function finish(status) {
 
 function render() {
   const playing = state.status === 'playing';
-  $('start').disabled = false;
+  $('start').disabled = playing;
   $('duration').disabled = playing;
-  $('next').disabled = !playing;
+  $('next').disabled = !playing || !state.levelComplete;
   $('memory').hidden = !playing || state.level !== 1;
   $('logic').hidden = !playing || state.level !== 2;
   $('reaction-panel').hidden = !playing || state.level !== 3;
@@ -69,7 +70,7 @@ function tick() {
 
 function reset() {
   stopTimers();
-  Object.assign(state, { status: 'idle', level: 1, mistakes: 0, phase: 'idle', expected: [], actual: [] });
+  Object.assign(state, { status: 'idle', level: 1, mistakes: 0, phase: 'idle', levelComplete: false, expected: [], actual: [] });
   $('clock').textContent = $('duration').value;
   $('status').textContent = 'Очікування';
   $('reaction-result').textContent = '';
@@ -77,8 +78,8 @@ function reset() {
 }
 
 function start() {
-  // TODO: не допускай повторного запуску.
-  if (state.status !== 'playing') reset();
+  if (state.status === 'playing') return;
+  reset();
   state.status = 'playing';
   state.deadline = performance.now() + Number($('duration').value) * 1000;
   state.timer = setInterval(tick, 100);
@@ -87,14 +88,24 @@ function start() {
 }
 
 function advance() {
-  if (!isPlaying()) return;
+  if (!isPlaying() || !state.levelComplete || state.level >= 3) return;
   cancelPending();
+  state.level += 1;
+  state.levelComplete = false;
+  $('status').textContent = 'Гра триває';
+  enterLevel();
+}
+
+function completeLevel() {
+  if (!isPlaying() || state.levelComplete) return;
+  state.phase = 'complete';
   if (state.level === 3) {
     finish('won');
     return;
   }
-  state.level += 1;
-  enterLevel();
+  state.levelComplete = true;
+  $('status').textContent = 'Рівень пройдено. Натисни NEXT LEVEL.';
+  render();
 }
 
 function mistake() {
@@ -104,6 +115,7 @@ function mistake() {
     finish('lost');
     return;
   }
+  state.levelComplete = false;
   $('status').textContent = 'Помилка. Повтори протокол.';
   enterLevel();
 }
